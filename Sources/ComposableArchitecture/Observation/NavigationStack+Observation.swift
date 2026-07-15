@@ -152,7 +152,7 @@ extension NavigationStack {
   public init<State, Action, Destination: View, R>(
     path: Binding<Store<StackState<State>, StackAction<State, Action>>>,
     @ViewBuilder root: () -> R,
-    @ViewBuilder destination: @escaping (Store<State, Action>) -> Destination,
+    @ViewBuilder destination: @escaping @MainActor (Store<State, Action>) -> Destination,
     fileID: StaticString = #fileID,
     filePath: StaticString = #filePath,
     line: UInt = #line,
@@ -162,13 +162,26 @@ extension NavigationStack {
     Data == StackState<State>.PathView,
     Root == ModifiedContent<R, _NavigationDestinationViewModifier<State, Action, Destination>>
   {
+    let stackPath = Binding<StackState<State>.PathView>(
+      get: {
+        path.wrappedValue[
+          fileID: _HashableStaticString(rawValue: fileID),
+          filePath: _HashableStaticString(rawValue: filePath),
+          line: line,
+          column: column
+        ]
+      },
+      set: {
+        path.wrappedValue[
+          fileID: _HashableStaticString(rawValue: fileID),
+          filePath: _HashableStaticString(rawValue: filePath),
+          line: line,
+          column: column
+        ] = $0
+      }
+    )
     self.init(
-      path: path[
-        fileID: _HashableStaticString(rawValue: fileID),
-        filePath: _HashableStaticString(rawValue: filePath),
-        line: line,
-        column: column
-      ]
+      path: stackPath
     ) {
       root()
         .modifier(
@@ -192,7 +205,7 @@ public struct _NavigationDestinationViewModifier<
   ViewModifier
 {
   @SwiftUI.State var store: Store<StackState<State>, StackAction<State, Action>>
-  fileprivate let destination: (Store<State, Action>) -> Destination
+  fileprivate let destination: @MainActor (Store<State, Action>) -> Destination
   fileprivate let fileID: StaticString
   fileprivate let filePath: StaticString
   fileprivate let line: UInt
